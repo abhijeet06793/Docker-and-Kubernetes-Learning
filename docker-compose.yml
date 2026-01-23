@@ -1,0 +1,85 @@
+# Docker Compose configuration for Student Management System
+# This file orchestrates three services: PostgreSQL database, FastAPI backend, and Streamlit frontend
+
+version: '3.8'
+
+services:
+  # PostgreSQL Database Service
+  # Stores all student information in a relational database
+  postgres:
+    image: postgres:16-alpine  # Using lightweight Alpine Linux version of PostgreSQL 16
+    restart: always  # Automatically restart container if it stops
+    container_name: student-postgres  # Custom name for easy identification
+    environment:
+      # Database credentials - change these for production!
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: studentdb  # Initial database name
+    ports:
+      - "5432:5432"  # Map PostgreSQL port to host (host:container)
+    volumes:
+      # Persist database data even when container is removed
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - student-network  # Connect to custom network
+    healthcheck:
+      # Check if PostgreSQL is ready to accept connections
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s  # Check every 5 seconds
+      timeout: 5s  # Wait 5 seconds for response
+      retries: 5  # Try 5 times before marking as unhealthy
+
+  # FastAPI Backend Service
+  # Provides REST API for student management operations
+  backend:
+    build:
+      context: ./backend  # Build from backend directory
+      dockerfile: Dockerfile  # Use Dockerfile in backend folder
+    container_name: student-backend
+    ports:
+      - "8000:8000"  # Expose API on port 8000
+    environment:
+      # Database connection details for backend
+      DB_HOST: postgres  # Use service name as hostname
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_NAME: studentdb
+      PYTHONUNBUFFERED: 1  # Force Python output to be unbuffered (better logging)
+      # Full database connection string for SQLAlchemy
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/studentdb
+    depends_on:
+      postgres:
+        condition: service_healthy  # Wait for PostgreSQL to be healthy before starting
+    networks:
+      - student-network
+    restart: unless-stopped  # Restart unless manually stopped
+
+  # Streamlit Frontend Service
+  # Provides web UI for interacting with the student management system
+  frontend:
+    build:
+      context: ./frontend  # Build from frontend directory
+      dockerfile: Dockerfile
+    container_name: student-frontend
+    ports:
+      - "8501:8501"  # Streamlit default port
+    environment:
+      # API endpoint for frontend to communicate with backend
+      - API_URL=http://backend:8000/api  # Use service name 'backend' as hostname
+    depends_on:
+      - backend  # Start after backend is running
+      - postgres  # Ensure database is available
+    networks:
+      - student-network
+    restart: unless-stopped
+
+# Custom bridge network for service communication
+# All services can communicate using service names as hostnames
+networks:
+  student-network:
+    driver: bridge
+
+# Named volumes for data persistence
+# Data in these volumes persists even when containers are removed
+volumes:
+  postgres_data:  # Stores PostgreSQL database files
