@@ -1,0 +1,106 @@
+# =============================================================================
+# PostgreSQL Deployment - Database Service
+# =============================================================================
+# WHAT: Manages PostgreSQL database pods
+# WHY:  Stores all student data (names, emails, courses, etc.)
+# 
+# Deployment vs Pod:
+#   - Pod: Single instance, no management
+#   - Deployment: Manages pods, handles updates, rollbacks, scaling
+# 
+# Key Features:
+#   - Single replica (databases need data consistency)
+#   - Uses PersistentVolume for data storage
+#   - Health checks ensure database is ready before backend connects
+#   - Resource limits prevent it from using too much CPU/memory
+# 
+# This is the foundation - backend and frontend depend on this!
+# =============================================================================
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  labels:
+    app: student-management
+    component: database
+spec:
+  replicas: 1  # Single instance (databases should NOT be scaled horizontally)
+               # Multiple replicas would cause data conflicts!
+  selector:
+    matchLabels:
+      app: student-management
+      component: database  # Must match template labels below
+  template:
+    metadata:
+      labels:
+        app: student-management
+        component: database
+    spec:
+      containers:
+      - name: postgres
+        image: abhijeet06793/postgres-alpine:latest  # Your Docker Hub image
+        imagePullPolicy: Always  # Always pull latest version from Docker Hub
+        ports:
+        - containerPort: 5432
+          name: postgres
+        env:
+        # Database name
+        - name: POSTGRES_DB
+          valueFrom:
+            configMapKeyRef:
+              name: student-config
+              key: DB_NAME
+        # Database user from secret
+        - name: POSTGRES_USER
+          valueFrom:
+            secretKeyRef:
+              name: student-secret
+              key: POSTGRES_USER
+        # Database password from secret
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: student-secret
+              key: POSTGRES_PASSWORD
+        # Volume mount for persistent storage
+        # This is WHERE the database files are stored inside the container
+        volumeMounts:
+        - name: postgres-storage  # References volume defined below
+          mountPath: /var/lib/postgresql/data  # PostgreSQL's data directory
+        # Resource limits - prevent database from using too much
+        resources:
+          requests:  # Minimum guaranteed resources
+            memory: "256Mi"  # 256 Megabytes RAM
+            cpu: "250m"      # 0.25 CPU cores (250 millicores)
+          limits:    # Maximum allowed resources
+            memory: "512Mi"  # 512 MB max
+            cpu: "500m"      # 0.5 CPU cores max
+        # Liveness probe - check if container is alive and healthy
+        # If this fails, Kubernetes will restart the container
+        livenessProbe:
+          exec:
+            command:
+            - pg_isready  # PostgreSQL utility to check if server is ready
+            - -U
+            - postgres    # Check as postgres user
+          initialDelaySeconds: 30  # Wait 30s after start before first check
+          periodSeconds: 10        # Check every 10 seconds
+          timeoutSeconds: 5        # Wait 5s for response
+        # Readiness probe - check if ready to accept traffic
+        # If this fails, Kubernetes won't send traffic to this Pod
+        readinessProbe:
+          exec:
+            command:
+            - pg_isready
+            - -U
+            - postgres
+          initialDelaySeconds: 5  # Wait 5s before first check
+          periodSeconds: 5        # Check every 5 seconds
+          timeoutSeconds: 3       # Wait 3s for response
+      # Define volume using PVC
+      # This connects the PersistentVolumeClaim to the container
+      volumes:
+      - name: postgres-storage      # Name used in volumeMounts above
+        persistentVolumeClaim:
+          claimName: postgres-pvc   # References the PVC we created # References this PVC

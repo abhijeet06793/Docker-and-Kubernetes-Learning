@@ -1,0 +1,85 @@
+# =============================================================================
+# Frontend Deployment - Streamlit Web UI
+# =============================================================================
+# WHAT: Manages Streamlit web application pods
+# WHY:  Provides user interface for managing students
+#       Displays data, handles user input, communicates with backend API
+# 
+# Key Features:
+#   - 2 replicas for high availability
+#   - Init container waits for backend to be ready
+#   - Exposes interactive web UI on port 8501
+#   - Users can add, view, edit, and delete students
+# 
+# UI Features:
+#   - Student form in sidebar
+#   - Statistics dashboard (total students, average age, courses)
+#   - Student list with edit/delete buttons
+#   - Data table view
+# =============================================================================
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: default
+  labels:
+    app: student-management
+    component: frontend
+spec:
+  replicas: 2  # Run 2 instances for high availability
+  # How the Deployment finds which Pods it manages
+  selector:
+    matchLabels:
+      app: student-management
+      component: frontend  # Must match template labels
+  template:
+    metadata:
+      labels:
+        app: student-management
+        component: frontend
+    spec:
+      # # Init Container - Wait for backend to be ready
+      # initContainers:
+      # - name: wait-for-backend
+      #   image: busybox:1.35  # Tiny Linux container
+      #   # Check if backend API port is open before starting frontend
+      #   command: ['sh', '-c', 'until nc -z backend-service 8000; do echo waiting for backend; sleep 2; done;']
+      containers:
+      - name: frontend
+        image: abhijeet06793/simple-app-frontend:latest  # Your Docker Hub image
+        imagePullPolicy: Always  # Always pull latest version
+        ports:
+        - containerPort: 8501
+          name: http
+        env:
+        # API URL - tells frontend where to send HTTP requests
+        - name: API_URL
+          valueFrom:
+            configMapKeyRef:
+              name: student-config
+              key: API_URL  # http://backend-service:8000/api
+        # Resource limits
+        resources:
+          requests:  # Minimum guaranteed
+            memory: "256Mi"
+            cpu: "250m"
+          limits:    # Maximum allowed
+            memory: "512Mi"
+            cpu: "500m"
+        # Liveness probe - is Streamlit running?
+        livenessProbe:
+          httpGet:
+            path: /           # Streamlit home page
+            port: 8501
+          initialDelaySeconds: 30  # Streamlit takes time to start
+          periodSeconds: 10
+          timeoutSeconds: 5
+        # Readiness probe - is Streamlit ready to serve pages?
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 8501
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3

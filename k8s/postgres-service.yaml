@@ -1,0 +1,35 @@
+# =============================================================================
+# PostgreSQL Service - Network Access to Database
+# =============================================================================
+# WHAT: Creates a stable network endpoint for PostgreSQL
+# WHY:  Pods can die and restart with different IPs
+#       Service provides a consistent DNS name that never changes
+# 
+# Service Types:
+#   - ClusterIP: Internal only (used here) - only accessible within cluster
+#   - NodePort: Exposes on each node's IP at a static port
+#   - LoadBalancer: Creates external load balancer (cloud providers)
+# 
+# How Backend Connects:
+#   Backend uses: postgres-service:5432
+#   Service routes traffic to any healthy PostgreSQL Pod
+# =============================================================================
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-service  # Backend uses this name in DATABASE_URL
+  labels:
+    app: student-management
+    component: database
+spec:
+  type: ClusterIP  # Internal only - no external access (security!)
+  selector:
+    # Routes traffic to Pods with these labels
+    app: student-management
+    component: database
+  ports:
+  - port: 5432        # Service listens on this port
+    targetPort: 5432  # Forwards to container's port 5432
+    protocol: TCP
+    name: postgres

@@ -1,0 +1,29 @@
+# =============================================================================
+# Backend Service - Network Access to API
+# =============================================================================
+# WHAT: Creates a stable network endpoint for backend API
+# WHY:  Provides consistent DNS name for frontend to reach backend
+#       Load balances traffic across multiple backend pods
+# 
+# Frontend connects using: http://backend-service:8000/api
+# Service distributes requests across all healthy backend pods
+# =============================================================================
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-service  # Frontend uses this name in API_URL
+  labels:
+    app: student-management
+    component: backend
+spec:
+  type: ClusterIP  # Internal only - frontend accesses it from within cluster
+  selector:
+    # Routes traffic to Pods with these labels
+    app: student-management
+    component: backend
+  ports:
+  - port: 8000        # Service listens on port 8000
+    targetPort: 8000  # Forwards to container's port 8000
+    protocol: TCP
+    name: http

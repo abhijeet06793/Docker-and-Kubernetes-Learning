@@ -1,0 +1,34 @@
+# =============================================================================
+# ConfigMap - Non-Sensitive Configuration Data
+# =============================================================================
+# WHAT: Stores configuration data that your application needs
+# WHY:  Separates configuration from code, makes it easy to change settings
+#       without rebuilding Docker images
+# WHEN: Use for non-sensitive data like URLs, hostnames, port numbers
+# 
+# ConfigMaps vs Secrets:
+#   - ConfigMap: Plain text, for non-sensitive config (database host, API URLs)
+#   - Secret: Base64 encoded, for sensitive data (passwords, tokens)
+# =============================================================================
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: student-config
+  labels:
+    app: student-management
+data:
+  # Database configuration
+  # Backend will connect to this service name and port
+  DB_HOST: postgres-service
+  DB_NAME: studentdb
+  DB_PORT: "5432"
+  
+  # Backend configuration
+  # Frontend uses these to know where the backend is
+  BACKEND_HOST: backend-service
+  BACKEND_PORT: "8000"
+  
+  # API URL for frontend
+  # Frontend makes HTTP requests to this URL
+  API_URL: http://backend-service:8000/api

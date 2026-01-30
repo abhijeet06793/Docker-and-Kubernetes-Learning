@@ -1,0 +1,34 @@
+# =============================================================================
+# Frontend Deployment - Basic/Minimal Version
+# =============================================================================
+# Simplified version with only essential fields
+# =============================================================================
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  labels:
+    app: student-management
+spec:
+  replicas: 3 # Run 3 instances for load balancing
+  selector:
+    matchLabels:
+      app: student-management
+      component: frontend
+  template:
+    metadata:
+      labels:
+        app: student-management
+        component: frontend
+    spec:
+      containers:
+      - name: frontend
+        image: abhijeet06793/simple-app-frontend_envs:latest
+        ports:
+        - containerPort: 8501
+        env:
+        - name: API_URL
+          value: http://backend-service:8000/api
+        - name: "name"
+          value: "frontend" 

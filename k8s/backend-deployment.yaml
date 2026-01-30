@@ -1,0 +1,109 @@
+# =============================================================================
+# Backend Deployment - FastAPI REST API Service
+# =============================================================================
+# WHAT: Manages FastAPI backend application pods
+# WHY:  Provides REST API for student management (CRUD operations)
+#       Business logic layer between frontend and database
+# 
+# Key Features:
+#   - 2 replicas for high availability (if one fails, other handles traffic)
+#   - Init container waits for PostgreSQL to be ready
+#   - Uses ConfigMap and Secret for configuration
+#   - Health checks ensure API is responding
+# 
+# API Endpoints:
+#   GET  /api/students      - List all students
+#   POST /api/students      - Create student
+#   GET  /api/students/{id} - Get student by ID
+#   PUT  /api/students/{id} - Update student
+#   DELETE /api/students/{id} - Delete student
+# =============================================================================
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  labels:
+    app: student-management
+    component: backend
+spec:
+  replicas: 2  # Run 2 instances for high availability and load distribution
+  selector:
+    matchLabels:
+      app: student-management
+      component: backend  # Must match template labels
+  template:
+    metadata:
+      labels:
+        app: student-management
+        component: backend
+    spec:
+      # Init Containers - Run BEFORE main container starts
+      # Purpose: Wait for dependencies to be ready
+      initContainers:
+      - name: wait-for-postgres
+        image: busybox:1.35  # Tiny Linux container with basic utilities
+        # Command: Keep checking if PostgreSQL port is open
+        # nc -z = netcat check if port is open (no data transfer)
+        # until...do = loop until success
+        # sleep 2 = wait 2 seconds between attempts
+        command: ['sh', '-c', 'until nc -z postgres-service 5432; do echo waiting for postgres; sleep 2; done;']
+      containers:
+      - name: backend
+        image: abhijeet06793/simple-app-backend:latest  # Your Docker Hub image
+        imagePullPolicy: Always  # Always pull latest version
+        ports:
+        - containerPort: 8000
+          name: http
+        env:
+        # Environment variables - configuration for backend app
+        # Database connection details from ConfigMap and Secret
+        - name: DB_HOST
+          valueFrom:
+            configMapKeyRef:
+              name: student-config
+              key: DB_HOST  # postgres-service
+        - name: DB_NAME
+          valueFrom:
+            configMapKeyRef:
+              name: student-config
+              key: DB_NAME  # studentdb
+        - name: DB_USER
+          valueFrom:
+            secretKeyRef:
+              name: student-secret
+              key: DB_USER  # postgres (base64 encoded)
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: student-secret
+              key: DB_PASSWORD  # postgres (base64 encoded)
+        # Full database URL - uses variables above
+        # $(VAR) syntax substitutes the variable value
+        - name: DATABASE_URL
+          value: postgresql://$(DB_USER):$(DB_PASSWORD)@$(DB_HOST):5432/$(DB_NAME)
+        - name: PYTHONUNBUFFERED
+          value: "1"  # Force Python to not buffer output (better logging)
+        # Resource limits
+        resources:
+          requests:  # Minimum guaranteed
+            memory: "256Mi"
+            cpu: "250m"
+          limits:    # Maximum allowed
+            memory: "512Mi"
+            cpu: "500m"
+        # Liveness probe - is the API alive?
+        # Checks the root endpoint
+        livenessProbe:
+          httpGet:
+            path: /           # FastAPI root endpoint
+            port: 8000
+          initialDelaySeconds: 30  # Wait for app to start
+          periodSeconds: 10
+        # Readiness probe - is the API ready to handle requests?
+        readinessProbe:
+          httpGet:
+            path: /           # FastAPI root endpoint
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 5

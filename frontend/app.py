@@ -6,6 +6,7 @@ import os
 
 # Configuration - use environment variable for Docker, fallback to localhost
 API_URL = os.getenv("API_URL", "http://localhost:8000/api")
+name = os.getenv("name", "frontend123")
 
 # Page configuration
 st.set_page_config(
@@ -13,6 +14,8 @@ st.set_page_config(
     page_icon="📚",
     layout="wide"
 )
+
+st.title(f"Student Management System - {name}")
 
 # Custom CSS
 st.markdown("""

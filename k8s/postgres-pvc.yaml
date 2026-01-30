@@ -1,0 +1,32 @@
+# =============================================================================
+# PersistentVolumeClaim (PVC) - Request for Storage
+# =============================================================================
+# WHAT: A request for storage space for your database
+# WHY:  Containers are temporary - when they restart, data is lost
+#       PVC provides permanent storage that survives Pod restarts/crashes
+# HOW:  Kubernetes finds (or creates) a PersistentVolume to satisfy this claim
+# 
+# Without PVC: Every time PostgreSQL restarts, all student data is LOST! 😱
+# With PVC: Data persists even if Pod is deleted and recreated ✅
+# 
+# Access Modes:
+#   - ReadWriteOnce (RWO): One node can mount it as read-write (for databases)
+#   - ReadOnlyMany (ROX): Many nodes can mount as read-only
+#   - ReadWriteMany (RWX): Many nodes can mount as read-write
+# =============================================================================
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pvc
+  labels:
+    app: student-management
+    component: database
+spec:
+  accessModes:
+    - ReadWriteOnce  # Single node read-write access (perfect for PostgreSQL)
+  resources:
+    requests:
+      storage: 5Gi  # Request 5 Gigabytes of storage for database
+  # storageClassName: standard  # Uncomment to use specific storage class
+  # Different storage classes offer different performance/features

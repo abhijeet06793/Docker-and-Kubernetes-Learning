@@ -1,0 +1,41 @@
+# =============================================================================
+# Frontend Service - External Access to Web UI
+# =============================================================================
+# WHAT: Creates a network endpoint to access the Streamlit UI
+# WHY:  Exposes frontend to users outside the cluster
+#       Provides stable access point even as pods restart
+# 
+# Service Types:
+#   - NodePort: Exposes on each node's IP at a static port (30000-32767)
+#   - LoadBalancer: Creates external load balancer (cloud providers only)
+# 
+# Access:
+#   NodePort: http://<node-ip>:30501
+#   If using Minikube: minikube service frontend-service
+#   If using cloud: External IP from LoadBalancer
+# =============================================================================
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-service
+  labels:
+    app: student-management
+    component: frontend
+spec:
+  type: NodePort  # Expose externally (change to LoadBalancer for cloud)
+  selector:
+    # Routes traffic to Pods with these labels
+    app: student-management
+    component: frontend
+  ports:
+  - port: 8501        # Service listens on port 8501
+    targetPort: 8501  # Forwards to container's port 8501
+    nodePort: 30501   # Accessible at <node-ip>:30501
+    protocol: TCP
+    name: http
+# 
+# Note: For production on cloud (AWS/GCP/Azure), change type to LoadBalancer
+# spec:
+#   type: LoadBalancer
+#   # Cloud provider will create external IP/DNS automatically
