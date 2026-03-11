@@ -19,7 +19,7 @@ services:
       - "5432:5432"  # Map PostgreSQL port to host (host:container)
     volumes:
       # Persist database data even when container is removed
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql/data   #postgres_data is a named volume defined below, /var/lib/postgresql/data is where PostgreSQL stores its data inside the container
     networks:
       - student-network  # Connect to custom network
     healthcheck:
